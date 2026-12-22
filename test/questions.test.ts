@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import { afterEach, mock, test } from 'node:test'
+import { mockFetch, sendRequest, silenceErrors } from './helpers.ts'
+
+const list_url = 'http://leetcode-api.test/problems'
+const question_url = 'http://leetcode-api.test/select/raw'
+
+const api_question = {
+  questionFrontendId: '1',
+  title: 'Two Sum',
+  titleSlug: 'two-sum',
+  difficulty: 'Easy',
+  isPaidOnly: false,
+  topicTags: [{ name: 'Array' }],
+}
+
+const question = {
+  id: '1',
+  title: 'Two Sum',
+  slug: 'two-sum',
+  difficulty: 'Easy',
+  paid_only: false,
+  tags: ['Array'],
+}
+
+afterEach(() => mock.restoreAll())
+
+test('lists a page of questions', async () => {
+  const fetch_mock = mockFetch({
+    [list_url]: () =>
+      Response.json({ totalQuestions: 100, problemsetQuestionList: [api_question] }),
+  })
+
+  const response = await sendRequest('/questions?page=3&limit=10')
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { total: 100, questions: [question] })
+  const { searchParams } = new URL(String(fetch_mock.mock.calls[0]!.arguments[0]))
+  assert.equal(searchParams.get('limit'), '10')
+  assert.equal(searchParams.get('skip'), '20')
+})
+
+test('rejects invalid parameters without calling the LeetCode API', async () => {
+  const fetch_mock = mockFetch({})
+
+  for (const path of ['?page=0', '?page=abc', '?limit=0', '?limit=101', '/Two_Sum']) {
+    const response = await sendRequest(`/questions${path}`)
+    assert.equal(response.status, 422, path)
+  }
+  assert.equal(fetch_mock.mock.callCount(), 0)
+})
+
+test('returns one question', async () => {
+  mockFetch({
+    [question_url]: () =>
+      Response.json({ question: { ...api_question, content: '<p>Text</p>', hints: ['Hint'] } }),
+  })
+
+  const response = await sendRequest('/questions/two-sum')
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), {
+    ...question,
+    link: 'https://leetcode.com/problems/two-sum',
+    description_html: '<p>Text</p>',
+    hints: ['Hint'],
+  })
+})
+
+test('returns a paid-only question without its description and hints', async () => {
+  mockFetch({
+    [question_url]: () =>
+      Response.json({
+        question: { ...api_question, isPaidOnly: true, content: null, hints: null },
+      }),
+  })
+
+  const response = await sendRequest('/questions/two-sum')
+  const body = await response.json()
+
+  assert.equal(body.paid_only, true)
+  assert.equal(body.description_html, null)
+  assert.deepEqual(body.hints, [])
+})
+
+test('returns 404 when the question does not exist', async () => {
+  mockFetch({ [question_url]: () => Response.json({ question: null }) })
+
+  const response = await sendRequest('/questions/missing')
+
+  assert.equal(response.status, 404)
+})
+
+test('returns 502 when the LeetCode API fails', async () => {
+  silenceErrors()
+  const failures = [
+    () => new Response('Too many requests', { status: 429 }),
+    () => new Response('<html>'),
+    () => Response.json({}),
+  ]
+
+  for (const createResponse of failures) {
+    mockFetch({ [list_url]: createResponse, [question_url]: createResponse })
+    assert.equal((await sendRequest('/questions')).status, 502)
+    assert.equal((await sendRequest('/questions/two-sum')).status, 502)
+  }
+})

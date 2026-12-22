@@ -1,0 +1,174 @@
+# leetcode-helper
+
+Backend API for sketching solutions to LeetCode questions. The frontend lives in
+[leetcode-helper-ui](https://github.com/pedrohrbarros/leetcode-helper-ui).
+
+## Stack
+
+- Node.js 24 or later, which runs the TypeScript source directly (no build step)
+- [Elysia](https://elysiajs.com) with the `@elysiajs/node` adapter
+- TypeScript, used for type checking only
+
+## Data source
+
+Questions come from [alfa-leetcode-api](https://github.com/alfaarghya/alfa-leetcode-api),
+an unofficial LeetCode API. You can use another one by changing `LEETCODE_API_URL`, as long as it
+has the same routes and response format.
+
+The public server, `https://alfa-leetcode-api.onrender.com`, is rate limited and can be slow to respond after
+being idle. Its author recommends running it locally during development:
+
+```bash
+docker run -p 3000:3000 alfaarghya/alfa-leetcode-api:2.0.4
+```
+
+Then set `LEETCODE_API_URL=http://localhost:3000` in `.env` before starting this server.
+
+## Getting started
+
+1. Copy `.env.example` to `.env` and fill it in (see [Configuration](#configuration)).
+2. Install the dependencies and start the server:
+
+```bash
+npm install
+npm run dev
+```
+
+The API runs at http://localhost:3001.
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Starts the server and restarts it on changes |
+| `npm start` | Starts the server |
+| `npm test` | Runs the automated tests |
+| `npm run typecheck` | Checks types without generating files |
+
+## Configuration
+
+Variables are read from `.env`, which git ignores. The server doesn't start if a required one is
+missing.
+
+| Environment variable | Default | Description |
+|---|---|---|
+| `GITHUB_CLIENT_ID` | Required | Client ID of the GitHub OAuth app |
+| `GITHUB_CLIENT_SECRET` | Required | Client secret of the GitHub OAuth app |
+| `GITHUB_CALLBACK_URL` | Required | Callback URL registered in the GitHub OAuth app |
+| `SESSION_SECRET` | Required | Random key for signing session cookies |
+| `FRONTEND_URL` | Required | Where users are sent after signing in |
+| `PORT` | `3001` | Port the API listens on |
+| `LEETCODE_API_URL` | Required | Address of the LeetCode API |
+
+## Endpoints
+
+| Method | Path | Response |
+|---|---|---|
+| `GET` | `/health` | `{ "status": "ok" }` when the server is running |
+| `GET` | `/auth/github` | Redirects to GitHub to sign in |
+| `GET` | `/auth/github/callback` | Where GitHub returns the user; starts the session |
+| `GET` | `/questions` | A page of LeetCode questions |
+| `GET` | `/questions/:slug` | One question with its description and hints |
+
+### `GET /questions`
+
+| Query parameter | Default | Allowed values |
+|---|---|---|
+| `page` | `1` | 1 or more |
+| `limit` | `20` | 1 to 100 |
+
+```json
+{
+  "total": 4152,
+  "questions": [
+    {
+      "id": "1",
+      "title": "Two Sum",
+      "slug": "two-sum",
+      "difficulty": "Easy",
+      "paid_only": false,
+      "tags": ["Array", "Hash Table"]
+    }
+  ]
+}
+```
+
+### `GET /questions/:slug`
+
+`slug` is the question's name in its LeetCode URL, such as `two-sum`. It can contain lowercase
+letters, numbers and hyphens.
+
+```json
+{
+  "id": "1",
+  "title": "Two Sum",
+  "slug": "two-sum",
+  "difficulty": "Easy",
+  "paid_only": false,
+  "tags": ["Array", "Hash Table"],
+  "link": "https://leetcode.com/problems/two-sum",
+  "description_html": "<p>...</p>",
+  "hints": ["..."]
+}
+```
+
+- `description_html` is HTML from an external source, so sanitize it before rendering.
+- Paid-only questions have a `null` `description_html` and no hints.
+
+### Authentication
+
+Users sign in with GitHub (OAuth with `state` and PKCE). The app requests no extra permissions and
+doesn't store the GitHub access token.
+
+The session is a signed, HTTP-only cookie that lasts 7 days and holds the user's ID, username and
+avatar. There is no database, so a session can't be ended remotely before it expires. Changing
+`SESSION_SECRET` ends all sessions.
+
+### Errors
+
+| Status | When |
+|---|---|
+| `400` | The login attempt is invalid or has expired |
+| `404` | The question doesn't exist |
+| `422` | A parameter is invalid |
+| `502` | The LeetCode API or GitHub failed or can't be reached |
+
+## Tests
+
+Tests use Node's built-in test runner. GitHub and the LeetCode API are simulated, so they need no
+internet connection or real credentials. Their fake settings are in `.env.test`.
+
+| File | What it checks |
+|---|---|
+| `test/session.test.ts` | Sessions can't be altered or used after they expire |
+| `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins |
+| `test/questions.test.ts` | The question routes, invalid parameters and API failures |
+
+On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
+oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.
+
+## Code conventions
+
+| Kind | Style | Example |
+|---|---|---|
+| Variables, parameters and our own data fields | `snake_case` | `timeout_ms`, `paid_only` |
+| Functions | `camelCase` | `getQuestion` |
+| Classes and types | `PascalCase` | `LeetCodeAPIError` |
+
+Names defined by libraries or external APIs keep their original style.
+
+## Project structure
+
+```
+src/
+  app.ts            Defines the app's routes and error handling, and exports the App type
+  auth.ts           Defines the login routes
+  config.ts         Reads and checks the environment variables
+  github.ts         Talks to GitHub to identify the user
+  index.ts          Starts the server
+  leetcode-api.ts   Fetches questions from alfa-leetcode-api and simplifies them
+  session.ts        Creates and reads the signed session
+test/
+  helpers.ts        Sends test requests and simulates external APIs
+  *.test.ts         Tests, one file per area
+```
