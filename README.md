@@ -67,6 +67,7 @@ missing.
 | `GET` | `/health` | `{ "status": "ok" }` when the server is running |
 | `GET` | `/auth/github` | Redirects to GitHub to sign in |
 | `GET` | `/auth/github/callback` | Where GitHub returns the user; starts the session |
+| `POST` | `/auth/logout` | Ends the session in this browser |
 | `GET` | `/questions` | A page of LeetCode questions |
 | `GET` | `/questions/:slug` | One question with its description and hints |
 
@@ -124,11 +125,15 @@ The session is a signed, HTTP-only cookie that lasts 7 days and holds the user's
 avatar. There is no database, so a session can't be ended remotely before it expires. Changing
 `SESSION_SECRET` ends all sessions.
 
+The `/questions` routes require signing in. Any GitHub account can sign in. To protect another
+route, add `requires_login: true` to its options; its handler then also receives the `user`.
+
 ### Errors
 
 | Status | When |
 |---|---|
 | `400` | The login attempt is invalid or has expired |
+| `401` | The user isn't signed in |
 | `404` | The question doesn't exist |
 | `422` | A parameter is invalid |
 | `502` | The LeetCode API or GitHub failed or can't be reached |
@@ -141,8 +146,8 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | File | What it checks |
 |---|---|
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
-| `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins |
-| `test/questions.test.ts` | The question routes, invalid parameters and API failures |
+| `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, and logout |
+| `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
 oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.
@@ -167,6 +172,7 @@ src/
   github.ts         Talks to GitHub to identify the user
   index.ts          Starts the server
   leetcode-api.ts   Fetches questions from alfa-leetcode-api and simplifies them
+  login-check.ts    Adds the requires_login option to routes
   session.ts        Creates and reads the signed session
 test/
   helpers.ts        Sends test requests and simulates external APIs

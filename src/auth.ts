@@ -11,6 +11,7 @@ const cookie_options = {
 } as const
 
 const login_cookie_options = { ...cookie_options, path: '/auth/github', maxAge: 10 * 60 }
+const session_cookie_options = { ...cookie_options, path: '/', maxAge: session_seconds }
 
 export const auth = new Elysia({ prefix: '/auth' })
   .get('/github', ({ cookie, redirect }) => {
@@ -34,13 +35,12 @@ export const auth = new Elysia({ prefix: '/auth' })
       if (!query.code) return redirect(config.frontend_url)
 
       const user = await getUser(query.code, code_verifier)
-      cookie.session!.set({
-        ...cookie_options,
-        path: '/',
-        maxAge: session_seconds,
-        value: createSession(user),
-      })
+      cookie.session!.set({ ...session_cookie_options, value: createSession(user) })
       return redirect(config.frontend_url)
     },
     { query: t.Object({ state: t.String(), code: t.Optional(t.String()) }) },
   )
+  .post('/logout', ({ cookie, status }) => {
+    cookie.session!.set({ ...session_cookie_options, value: '', maxAge: 0 })
+    return status(204)
+  })

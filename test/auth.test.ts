@@ -100,3 +100,11 @@ test('returns 502 when GitHub rejects the code', async () => {
   assert.equal(response.status, 502)
   assert.equal(getCookie(response, 'session'), undefined)
 })
+
+test('removes the session cookie on logout', async () => {
+  const response = await sendRequest('/auth/logout', {}, 'POST')
+
+  assert.equal(response.status, 204)
+  assert.equal(getCookie(response, 'session'), '')
+  assert.match(response.headers.getSetCookie()[0]!, /Max-Age=0; Path=\/;/)
+})

@@ -3,6 +3,7 @@ import { node } from '@elysiajs/node'
 import { auth } from './auth.ts'
 import { GitHubAPIError } from './github.ts'
 import { getQuestion, LeetCodeAPIError, listQuestions } from './leetcode-api.ts'
+import { login_check } from './login-check.ts'
 
 export const app = new Elysia({ adapter: node() })
   .onError(({ error, status }) => {
@@ -12,8 +13,10 @@ export const app = new Elysia({ adapter: node() })
     }
   })
   .use(auth)
+  .use(login_check)
   .get('/health', () => ({ status: 'ok' }))
   .get('/questions', ({ query }) => listQuestions(query.page, query.limit), {
+    requires_login: true,
     query: t.Object({
       page: t.Integer({ minimum: 1, default: 1 }),
       limit: t.Integer({ minimum: 1, maximum: 100, default: 20 }),
@@ -25,7 +28,10 @@ export const app = new Elysia({ adapter: node() })
       const question = await getQuestion(params.slug)
       return question ?? status(404, { error: 'Question not found' })
     },
-    { params: t.Object({ slug: t.String({ pattern: '^[a-z0-9-]+$' }) }) },
+    {
+      requires_login: true,
+      params: t.Object({ slug: t.String({ pattern: '^[a-z0-9-]+$' }) }),
+    },
   )
 
 export type App = typeof app
