@@ -6,6 +6,7 @@ Backend API for sketching solutions to LeetCode questions. The frontend lives in
 ## Stack
 
 - Node.js 24 or later, which runs the TypeScript source directly (no build step)
+- [Bun](https://bun.com) to install packages and run scripts
 - [Elysia](https://elysiajs.com) with the `@elysiajs/node` adapter
 - TypeScript, used for type checking only
 
@@ -30,8 +31,8 @@ Then set `LEETCODE_API_URL=http://localhost:3000` in `.env` before starting this
 2. Install the dependencies and start the server:
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 The API runs at http://localhost:3001.
@@ -40,10 +41,10 @@ The API runs at http://localhost:3001.
 
 | Script | What it does |
 |---|---|
-| `npm run dev` | Starts the server and restarts it on changes |
-| `npm start` | Starts the server |
-| `npm test` | Runs the automated tests |
-| `npm run typecheck` | Checks types without generating files |
+| `bun run dev` | Starts the server and restarts it on changes |
+| `bun run start` | Starts the server |
+| `bun run test` | Runs the automated tests |
+| `bun run typecheck` | Checks types without generating files |
 
 ## Configuration
 
@@ -140,6 +141,9 @@ route, add `requires_login: true` to its options; its handler then also receives
 
 ## Tests
 
+Run them with `bun run test`. Plain `bun test` starts Bun's own test runner instead, which this
+project doesn't use.
+
 Tests use Node's built-in test runner. GitHub and the LeetCode API are simulated, so they need no
 internet connection or real credentials. Their fake settings are in `.env.test`.
 
@@ -161,6 +165,14 @@ oldest supported version. The workflow is in `.github/workflows/test.yml` and ne
 | Classes and types | `PascalCase` | `LeetCodeAPIError` |
 
 Names defined by libraries or external APIs keep their original style.
+
+## Bun settings
+
+`bunfig.toml` changes two defaults:
+
+- Bun doesn't load `.env` by itself, so the tests never receive real credentials.
+- Bun's shared package cache is off, because linking it into a folder synced by OneDrive can leave
+  installs incomplete.
 
 ## Project structure
 

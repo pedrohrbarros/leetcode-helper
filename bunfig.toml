@@ -1,0 +1,7 @@
+# Each script loads its own env file. Without this, Bun would load .env into the tests too.
+env = false
+
+[install.cache]
+# Don't use Bun's shared cache. Bun links it to installed files, and in a folder synced by OneDrive
+# those links can damage the cache and leave later installs incomplete.
+disable = true
