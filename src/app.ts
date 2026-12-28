@@ -11,13 +11,16 @@ import {
   searchQuestions,
 } from './leetcode-api.ts'
 import { login_check } from './login-check.ts'
+import { listPartCodes, max_code_length, savePartCode } from './part-codes.ts'
 import {
   createWhiteboardSession,
   getWhiteboardSession,
   listWhiteboardSessions,
+  touchWhiteboardSession,
 } from './whiteboard-sessions.ts'
 
 const question_slug_type = t.String({ pattern: '^[a-z0-9-]+$' })
+const session_params_type = t.Object({ id: t.String({ format: 'uuid' }) })
 
 export const app = new Elysia({ adapter: node() })
   .onError(({ error, status }) => {
@@ -64,11 +67,33 @@ export const app = new Elysia({ adapter: node() })
       const session = await getWhiteboardSession(user.id, params.id)
       if (!session) return status(404, { error: 'Session not found' })
 
-      const question = await getQuestion(session.question_slug)
+      const [question, codes] = await Promise.all([
+        getQuestion(session.question_slug),
+        listPartCodes(session.id),
+      ])
       if (!question) return status(404, { error: 'Question not found' })
-      return { ...session, question }
+      return { ...session, question, codes }
     },
-    { requires_login: true, params: t.Object({ id: t.String({ format: 'uuid' }) }) },
+    { requires_login: true, params: session_params_type },
+  )
+  .put(
+    '/whiteboard-sessions/:id/codes',
+    async ({ user, params, body, status }) => {
+      const is_owner = await touchWhiteboardSession(user.id, params.id)
+      if (!is_owner) return status(404, { error: 'Session not found' })
+
+      await savePartCode(params.id, body)
+      return { saved: true }
+    },
+    {
+      requires_login: true,
+      params: session_params_type,
+      body: t.Object({
+        part_index: t.Integer({ minimum: 0, maximum: 999 }),
+        language: t.String({ pattern: '^[a-z0-9]+$', maxLength: 50 }),
+        code: t.String({ maxLength: max_code_length }),
+      }),
+    },
   )
   .post(
     '/whiteboard-sessions',

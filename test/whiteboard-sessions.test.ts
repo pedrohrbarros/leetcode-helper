@@ -4,6 +4,7 @@ import { mockFetch, sendRequest, sendSignedInRequest, silenceErrors } from './he
 
 const leetcode_url = 'https://leetcode.com/graphql'
 const sessions_table_url = 'http://supabase.test/rest/v1/whiteboard_sessions'
+const codes_table_url = 'http://supabase.test/rest/v1/part_codes'
 
 afterEach(() => mock.restoreAll())
 
@@ -78,7 +79,7 @@ test('does not create a session for a question that does not exist', async () =>
 
 const session_id = '7c0f5c0e-0a3b-4a57-9d0e-1f7f6d1f2a11'
 
-test('returns one session with its question', async () => {
+test('returns one session with its question and saved code', async () => {
   const session = { id: session_id, question_slug: 'two-sum', question_title: 'Two Sum' }
   const question = {
     questionFrontendId: '1',
@@ -91,9 +92,11 @@ test('returns one session with its question', async () => {
     hints: [],
     codeSnippets: [{ lang: 'C++', langSlug: 'cpp' }],
   }
+  const codes = [{ part_index: 0, language: 'cpp', code: 'int a;' }]
   const fetch_mock = mockFetch({
     [sessions_table_url]: () => Response.json([session]),
     [leetcode_url]: () => Response.json({ data: { question } }),
+    [codes_table_url]: () => Response.json(codes),
   })
 
   const response = await sendSignedInRequest(`/whiteboard-sessions/${session_id}`)
@@ -103,6 +106,7 @@ test('returns one session with its question', async () => {
   assert.equal(body.id, session_id)
   assert.equal(body.question.description_html, '<p>Text</p>')
   assert.deepEqual(body.question.languages, [{ name: 'C++', slug: 'cpp' }])
+  assert.deepEqual(body.codes, codes)
   const { searchParams } = new URL(String(fetch_mock.mock.calls[0]!.arguments[0]))
   assert.equal(searchParams.get('id'), `eq.${session_id}`)
   assert.equal(searchParams.get('user_id'), 'eq.1')
@@ -120,4 +124,78 @@ test('rejects an invalid or signed-out request for a session', async () => {
   assert.equal((await sendSignedInRequest('/whiteboard-sessions/abc')).status, 422)
   assert.equal((await sendRequest(`/whiteboard-sessions/${session_id}`)).status, 401)
   assert.equal(fetch_mock.mock.callCount(), 0)
+})
+
+const part_code = { part_index: 2, language: 'python3', code: 'print("hi")\n' }
+
+function sendSaveRequest(body: object, id = session_id) {
+  return sendSignedInRequest(`/whiteboard-sessions/${id}/codes`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+test("saves the code of one part in the user's session", async () => {
+  const fetch_mock = mockFetch({
+    [sessions_table_url]: () => Response.json([{ id: session_id }]),
+    [codes_table_url]: () => new Response(null, { status: 201 }),
+  })
+
+  const response = await sendSaveRequest(part_code)
+
+  assert.equal(response.status, 200)
+  const [touch_call, save_call] = fetch_mock.mock.calls
+  const { searchParams } = new URL(String(touch_call!.arguments[0]))
+  assert.equal(searchParams.get('id'), `eq.${session_id}`)
+  assert.equal(searchParams.get('user_id'), 'eq.1')
+
+  const save_options = save_call!.arguments[1]!
+  assert.match(new Headers(save_options.headers).get('Prefer')!, /resolution=merge-duplicates/)
+  const { updated_at, ...saved_row } = JSON.parse(String(save_options.body))
+  assert.deepEqual(saved_row, { session_id, ...part_code })
+  assert.ok(updated_at)
+})
+
+test("does not save code in a session that isn't the user's", async () => {
+  const fetch_mock = mockFetch({ [sessions_table_url]: () => Response.json([]) })
+
+  assert.equal((await sendSaveRequest(part_code)).status, 404)
+  assert.equal(fetch_mock.mock.callCount(), 1)
+})
+
+test('accepts code up to the limit and rejects anything longer', async () => {
+  const fetch_mock = mockFetch({
+    [sessions_table_url]: () => Response.json([{ id: session_id }]),
+    [codes_table_url]: () => new Response(null, { status: 201 }),
+  })
+
+  assert.equal((await sendSaveRequest({ ...part_code, code: 'a'.repeat(50_001) })).status, 422)
+  assert.equal(fetch_mock.mock.callCount(), 0)
+  assert.equal((await sendSaveRequest({ ...part_code, code: 'a'.repeat(50_000) })).status, 200)
+})
+
+test('rejects an invalid or signed-out request to save code', async () => {
+  const fetch_mock = mockFetch({})
+
+  assert.equal((await sendSaveRequest(part_code, 'abc')).status, 422)
+  assert.equal((await sendSaveRequest({ ...part_code, part_index: -1 })).status, 422)
+  assert.equal((await sendSaveRequest({ ...part_code, language: 'C++' })).status, 422)
+  const signed_out_response = await sendRequest(`/whiteboard-sessions/${session_id}/codes`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(part_code),
+  })
+  assert.equal(signed_out_response.status, 401)
+  assert.equal(fetch_mock.mock.callCount(), 0)
+})
+
+test('returns 502 when the code cannot be saved', async () => {
+  silenceErrors()
+  mockFetch({
+    [sessions_table_url]: () => Response.json([{ id: session_id }]),
+    [codes_table_url]: () => Response.json({ message: 'failed' }, { status: 500 }),
+  })
+
+  assert.equal((await sendSaveRequest(part_code)).status, 502)
 })

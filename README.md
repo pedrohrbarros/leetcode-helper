@@ -95,7 +95,8 @@ backend, so the session cookie is saved where the frontend can read it. Render s
 | `GET` | `/questions/search?text=` | Up to 10 questions matching a title, slug or number |
 | `GET` | `/questions/:slug` | One question with its description, hints and languages |
 | `GET` | `/whiteboard-sessions` | The signed-in user's sessions, latest first |
-| `GET` | `/whiteboard-sessions/:id` | One of the user's sessions with its question |
+| `GET` | `/whiteboard-sessions/:id` | One of the user's sessions with its question and saved code |
+| `PUT` | `/whiteboard-sessions/:id/codes` | Saves the code of one part of the question |
 | `POST` | `/whiteboard-sessions` | Creates a session for a question |
 
 ### `GET /questions`
@@ -160,8 +161,36 @@ letters, numbers and hyphens.
 
 ### `GET /whiteboard-sessions/:id`
 
-Returns the session in the format above, plus a `question` in the format of `GET /questions/:slug`. It
-returns `404` if the session doesn't exist or belongs to someone else.
+Returns the session in the format above, plus a `question` in the format of `GET /questions/:slug` and the
+saved `codes`, latest first. It returns `404` if the session doesn't exist or belongs to someone else.
+
+```json
+{
+  "codes": [
+    {
+      "part_index": 0,
+      "language": "python3",
+      "code": "print('hello')",
+      "updated_at": "2026-12-28T12:00:00+00:00"
+    }
+  ]
+}
+```
+
+### `PUT /whiteboard-sessions/:id/codes`
+
+Send the whole code of one part as JSON:
+
+```json
+{ "part_index": 0, "language": "python3", "code": "print('hello')" }
+```
+
+- `part_index` is the part's position in the question, starting at 0.
+- `language` is a language slug from the question's `languages`.
+- `code` can have up to 50,000 characters; longer code returns `422`.
+
+It replaces the code saved for the same part and language, moves the session to the top of the list and
+returns `{ "saved": true }`. It returns `404` if the session doesn't exist or belongs to someone else.
 
 ### `POST /whiteboard-sessions`
 
@@ -189,7 +218,7 @@ route, add `requires_login: true` to its options; its handler then also receives
 |---|---|
 | `400` | The login attempt is invalid or has expired |
 | `401` | The user isn't signed in |
-| `404` | The question doesn't exist |
+| `404` | The question or session doesn't exist |
 | `422` | A parameter is invalid |
 | `502` | The LeetCode API, GitHub or the database failed or can't be reached |
 
@@ -202,8 +231,9 @@ every query on personal data must filter by the signed-in user.
 |---|---|
 | `users` | One row per person, identified by their GitHub user ID |
 | `whiteboard_sessions` | A user's work on one LeetCode question; a user can have many. It doesn't store the drawing yet |
+| `part_codes` | The code for one part of a session's question; one row per part and language |
 
-Deleting a user also deletes their whiteboard sessions. The tables can't be read with the
+Deleting a user also deletes their whiteboard sessions, and deleting a session deletes its code. The tables can't be read with the
 publishable key.
 
 Database changes are SQL files in `supabase/migrations`, and `bun run migrate` applies the ones that
@@ -237,7 +267,7 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
 | `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, saving the user, and logout |
 | `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
-| `test/whiteboard-sessions.test.ts` | Listing, opening and creating sessions, only for the signed-in user |
+| `test/whiteboard-sessions.test.ts` | Listing, opening and creating sessions, and saving code, only for the signed-in user |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
 oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.
@@ -272,9 +302,10 @@ src/
   index.ts          Starts the server
   leetcode-api.ts   Fetches questions from alfa-leetcode-api and simplifies them
   login-check.ts    Adds the requires_login option to routes
+  part-codes.ts     Saves and reads the code of each part of a question
   session.ts        Creates and reads the signed session
   users.ts          Saves users to the database
-  whiteboard-sessions.ts   Reads and creates whiteboard sessions
+  whiteboard-sessions.ts   Reads, creates and updates whiteboard sessions
 supabase/
   migrations/       SQL files that create the database tables
 test/

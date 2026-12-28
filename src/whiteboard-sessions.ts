@@ -28,6 +28,22 @@ export async function getWhiteboardSession(user_id: number, id: string) {
   return data
 }
 
+// Marks the session as just used, so it moves to the top of the list. Returns false when it doesn't
+// exist or belongs to someone else.
+export async function touchWhiteboardSession(user_id: number, id: string) {
+  const { data, error } = await database
+    .from('whiteboard_sessions')
+    .update({ updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', user_id)
+    .select('id')
+    .abortSignal(AbortSignal.timeout(database_timeout_ms))
+    .maybeSingle()
+
+  if (error) throw new DatabaseError('Could not update the session', { cause: error })
+  return data !== null
+}
+
 export async function createWhiteboardSession(
   user_id: number,
   question_slug: string,
