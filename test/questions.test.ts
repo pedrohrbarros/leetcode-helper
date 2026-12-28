@@ -4,6 +4,7 @@ import { mockFetch, sendRequest, sendSignedInRequest, silenceErrors } from './he
 
 const list_url = 'http://leetcode-api.test/problems'
 const question_url = 'http://leetcode-api.test/select/raw'
+const leetcode_url = 'https://leetcode.com/graphql'
 
 const api_question = {
   questionFrontendId: '1',
@@ -109,9 +110,34 @@ test('returns 502 when the LeetCode API fails', async () => {
 test('requires a valid session', async () => {
   const fetch_mock = mockFetch({})
 
-  for (const path of ['/questions', '/questions/two-sum']) {
+  for (const path of ['/questions', '/questions/two-sum', '/questions/search?text=two']) {
     assert.equal((await sendRequest(path)).status, 401)
-    assert.equal((await sendRequest(path, { cookie: 'session=abc.def' })).status, 401)
+    assert.equal((await sendRequest(path, { headers: { cookie: 'session=abc.def' } })).status, 401)
   }
   assert.equal(fetch_mock.mock.callCount(), 0)
+})
+
+test('searches questions by text', async () => {
+  const fetch_mock = mockFetch({
+    [leetcode_url]: () => Response.json({ data: { questionList: { data: [api_question] } } }),
+  })
+
+  const response = await sendSignedInRequest('/questions/search?text=Two%20Sum')
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), [question])
+  const request_body = JSON.parse(String(fetch_mock.mock.calls[0]!.arguments[1]!.body))
+  assert.equal(request_body.variables.text, 'Two Sum')
+})
+
+test('rejects a search without text', async () => {
+  assert.equal((await sendSignedInRequest('/questions/search')).status, 422)
+  assert.equal((await sendSignedInRequest('/questions/search?text=')).status, 422)
+})
+
+test('returns 502 when LeetCode rejects the search', async () => {
+  silenceErrors()
+  mockFetch({ [leetcode_url]: () => Response.json({ errors: [{ message: 'x' }], data: null }) })
+
+  assert.equal((await sendSignedInRequest('/questions/search?text=two')).status, 502)
 })

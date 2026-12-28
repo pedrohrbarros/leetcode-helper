@@ -1,5 +1,9 @@
 import { config } from './config.ts'
 
+// The API in LEETCODE_API_URL can't search, so searches go straight to LeetCode.
+const leetcode_url = 'https://leetcode.com/graphql'
+const max_search_results = 10
+
 // The public server can take a while to wake up after being idle.
 const timeout_ms = 60_000
 
@@ -26,15 +30,18 @@ type SelectResponse = {
   question: QuestionDetails | null
 }
 
+type LeetCodeResponse<T> = {
+  data: T | null
+}
+
 export class LeetCodeAPIError extends Error {}
 
 export async function listQuestions(page: number, limit: number) {
-  const data = await request<ProblemsResponse>(
-    '/problems',
-    // LeetCode rounds skip down to a multiple of limit, so only whole pages work.
-    { limit: String(limit), skip: String((page - 1) * limit) },
-    'problemsetQuestionList',
-  )
+  const url = new URL('/problems', config.leetcode_api_url)
+  url.searchParams.set('limit', String(limit))
+  // LeetCode rounds skip down to a multiple of limit, so only whole pages work.
+  url.searchParams.set('skip', String((page - 1) * limit))
+  const data = await request<ProblemsResponse>(url, 'problemsetQuestionList')
 
   return {
     total: data.totalQuestions,
@@ -44,7 +51,9 @@ export async function listQuestions(page: number, limit: number) {
 
 export async function getQuestion(slug: string) {
   // Unlike /select, /select/raw tells a missing question (null) apart from a failure ({}).
-  const { question } = await request<SelectResponse>('/select/raw', { titleSlug: slug }, 'question')
+  const url = new URL('/select/raw', config.leetcode_api_url)
+  url.searchParams.set('titleSlug', slug)
+  const { question } = await request<SelectResponse>(url, 'question')
   if (!question) return null
 
   return {
@@ -53,6 +62,26 @@ export async function getQuestion(slug: string) {
     description_html: question.content,
     hints: question.hints ?? [],
   }
+}
+
+export async function searchQuestions(text: string) {
+  const query = `query ($text: String!, $limit: Int!) {
+    questionList(categorySlug: "", skip: 0, limit: $limit, filters: { searchKeywords: $text }) {
+      data { questionFrontendId title titleSlug difficulty isPaidOnly topicTags { name } }
+    }
+  }`
+  const { questionList } = await queryLeetCode<{ questionList: { data: QuestionSummary[] } }>(
+    query,
+    { text, limit: max_search_results },
+  )
+  return questionList.data.map(normalize)
+}
+
+// Returns null when the question doesn't exist.
+export async function getQuestionTitle(slug: string) {
+  const query = 'query ($slug: String!) { question(titleSlug: $slug) { title } }'
+  const { question } = await queryLeetCode<{ question: { title: string } | null }>(query, { slug })
+  return question?.title ?? null
 }
 
 function normalize(question: QuestionSummary) {
@@ -66,17 +95,24 @@ function normalize(question: QuestionSummary) {
   }
 }
 
-// The API reports some failures with a 200 status, so the expected key must be present too.
-async function request<T extends object>(
-  path: string,
-  params: Record<string, string>,
-  expected_key: keyof T & string,
-): Promise<T> {
-  const url = new URL(path, config.leetcode_api_url)
-  url.search = new URLSearchParams(params).toString()
+async function queryLeetCode<T>(query: string, variables: Record<string, string | number>) {
+  const { data } = await request<LeetCodeResponse<T>>(new URL(leetcode_url), 'data', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Referer: 'https://leetcode.com' },
+    body: JSON.stringify({ query, variables }),
+  })
+  if (!data) throw new LeetCodeAPIError('LeetCode rejected the query')
+  return data
+}
 
+// Some failures are reported with a 200 status, so the expected key must be present too.
+async function request<T extends object>(
+  url: URL,
+  expected_key: keyof T & string,
+  options: RequestInit = {},
+): Promise<T> {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(timeout_ms) })
+    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeout_ms) })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const data = (await response.json()) as T
     if (!(expected_key in data)) throw new Error('unexpected response')

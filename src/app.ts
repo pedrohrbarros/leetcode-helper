@@ -3,9 +3,17 @@ import { node } from '@elysiajs/node'
 import { auth } from './auth.ts'
 import { DatabaseError } from './database.ts'
 import { GitHubAPIError } from './github.ts'
-import { getQuestion, LeetCodeAPIError, listQuestions } from './leetcode-api.ts'
+import {
+  getQuestion,
+  getQuestionTitle,
+  LeetCodeAPIError,
+  listQuestions,
+  searchQuestions,
+} from './leetcode-api.ts'
 import { login_check } from './login-check.ts'
-import { listWhiteboardSessions } from './whiteboard-sessions.ts'
+import { createWhiteboardSession, listWhiteboardSessions } from './whiteboard-sessions.ts'
+
+const question_slug_type = t.String({ pattern: '^[a-z0-9-]+$' })
 
 export const app = new Elysia({ adapter: node() })
   .onError(({ error, status }) => {
@@ -28,6 +36,10 @@ export const app = new Elysia({ adapter: node() })
       limit: t.Integer({ minimum: 1, maximum: 100, default: 20 }),
     }),
   })
+  .get('/questions/search', ({ query }) => searchQuestions(query.text), {
+    requires_login: true,
+    query: t.Object({ text: t.String({ minLength: 1, maxLength: 200 }) }),
+  })
   .get(
     '/questions/:slug',
     async ({ params, status }) => {
@@ -36,11 +48,22 @@ export const app = new Elysia({ adapter: node() })
     },
     {
       requires_login: true,
-      params: t.Object({ slug: t.String({ pattern: '^[a-z0-9-]+$' }) }),
+      params: t.Object({ slug: question_slug_type }),
     },
   )
   .get('/whiteboard-sessions', ({ user }) => listWhiteboardSessions(user.id), {
     requires_login: true,
   })
+  .post(
+    '/whiteboard-sessions',
+    async ({ user, body, status }) => {
+      const question_title = await getQuestionTitle(body.question_slug)
+      if (!question_title) return status(404, { error: 'Question not found' })
+
+      const session = await createWhiteboardSession(user.id, body.question_slug, question_title)
+      return status(201, session)
+    },
+    { requires_login: true, body: t.Object({ question_slug: question_slug_type }) },
+  )
 
 export type App = typeof app

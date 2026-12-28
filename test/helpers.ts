@@ -2,13 +2,15 @@ import { mock } from 'node:test'
 import { app } from '../src/app.ts'
 import { createSession } from '../src/session.ts'
 
-export function sendRequest(path: string, headers: Record<string, string> = {}, method = 'GET') {
-  return app.handle(new Request(`http://localhost${path}`, { headers, method }))
+export function sendRequest(path: string, options: RequestInit = {}) {
+  return app.handle(new Request(`http://localhost${path}`, options))
 }
 
-export function sendSignedInRequest(path: string) {
+export function sendSignedInRequest(path: string, options: RequestInit = {}) {
   const user = { id: 1, username: 'octocat', avatar_url: 'https://a.test/1' }
-  return sendRequest(path, { cookie: `session=${createSession(user)}` })
+  const headers = new Headers(options.headers)
+  headers.set('cookie', `session=${createSession(user)}`)
+  return sendRequest(path, { ...options, headers })
 }
 
 // Replaces fetch, so tests never reach the internet. Unexpected addresses fail the request.

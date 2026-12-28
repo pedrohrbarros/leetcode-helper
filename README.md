@@ -26,6 +26,9 @@ docker run -p 3000:3000 alfaarghya/alfa-leetcode-api:2.0.4
 
 Then set `LEETCODE_API_URL=http://localhost:3000` in `.env` before starting this server.
 
+That API can't search, so searches and the title of a new session come directly from
+`https://leetcode.com/graphql`. LeetCode doesn't document this endpoint, so it could change.
+
 ## Getting started
 
 1. Copy `.env.example` to `.env` and fill it in (see [Configuration](#configuration)).
@@ -74,8 +77,10 @@ missing.
 | `GET` | `/auth/github/callback` | Where GitHub returns the user; starts the session |
 | `POST` | `/auth/logout` | Ends the session in this browser |
 | `GET` | `/questions` | A page of LeetCode questions |
+| `GET` | `/questions/search?text=` | Up to 10 questions matching a title, slug or number |
 | `GET` | `/questions/:slug` | One question with its description and hints |
 | `GET` | `/whiteboard-sessions` | The signed-in user's sessions, latest first |
+| `POST` | `/whiteboard-sessions` | Creates a session for a question |
 
 ### `GET /questions`
 
@@ -135,6 +140,11 @@ letters, numbers and hyphens.
   }
 ]
 ```
+
+### `POST /whiteboard-sessions`
+
+Send `{ "question_slug": "two-sum" }` as JSON. The title comes from LeetCode. It returns `201` and the
+new session, in the same format as above.
 
 ### Authentication
 
@@ -205,7 +215,7 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
 | `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, saving the user, and logout |
 | `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
-| `test/whiteboard-sessions.test.ts` | Users only see their own sessions |
+| `test/whiteboard-sessions.test.ts` | Listing and creating sessions, only for the signed-in user |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
 oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.
@@ -242,7 +252,7 @@ src/
   login-check.ts    Adds the requires_login option to routes
   session.ts        Creates and reads the signed session
   users.ts          Saves users to the database
-  whiteboard-sessions.ts   Reads whiteboard sessions from the database
+  whiteboard-sessions.ts   Reads and creates whiteboard sessions
 supabase/
   migrations/       SQL files that create the database tables
 test/

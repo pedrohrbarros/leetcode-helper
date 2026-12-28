@@ -48,7 +48,7 @@ test('starts a session after GitHub approves the login', async () => {
     [users_table_url]: () => new Response(null, { status: 201 }),
   })
 
-  const response = await sendRequest(`/auth/github/callback?code=code&state=${state}`, { cookie })
+  const response = await sendRequest(`/auth/github/callback?code=code&state=${state}`, { headers: { cookie } })
 
   assert.equal(response.status, 302)
   assert.equal(new URL(response.headers.get('location')!).origin, 'http://frontend.test')
@@ -73,7 +73,7 @@ test('saves the user to the database when they sign in', async () => {
   })
   const login_time = Date.now()
 
-  await sendRequest(`/auth/github/callback?code=code&state=${state}`, { cookie })
+  await sendRequest(`/auth/github/callback?code=code&state=${state}`, { headers: { cookie } })
 
   const save_request = fetch_mock.mock.calls[2]!.arguments[1]!
   const { last_login_at, ...saved_user } = JSON.parse(String(save_request.body))
@@ -92,7 +92,7 @@ test('returns 502 without a session when the user cannot be saved', async () => 
     [users_table_url]: () => Response.json({ message: 'failed' }, { status: 500 }),
   })
 
-  const response = await sendRequest(`/auth/github/callback?code=code&state=${state}`, { cookie })
+  const response = await sendRequest(`/auth/github/callback?code=code&state=${state}`, { headers: { cookie } })
 
   assert.equal(response.status, 502)
   assert.equal(getCookie(response, 'session'), undefined)
@@ -102,7 +102,7 @@ test('rejects a callback whose state does not match', async () => {
   const { cookie } = await startLogin()
   const fetch_mock = mockFetch({})
 
-  const response = await sendRequest('/auth/github/callback?code=code&state=wrong', { cookie })
+  const response = await sendRequest('/auth/github/callback?code=code&state=wrong', { headers: { cookie } })
 
   assert.equal(response.status, 400)
   assert.equal(getCookie(response, 'session'), undefined)
@@ -122,7 +122,7 @@ test('returns to the frontend without a session when the user cancels', async ()
 
   const response = await sendRequest(
     `/auth/github/callback?error=access_denied&state=${state}`,
-    { cookie },
+    { headers: { cookie } },
   )
 
   assert.equal(response.status, 302)
@@ -134,14 +134,14 @@ test('returns 502 when GitHub rejects the code', async () => {
   const { state, cookie } = await startLogin()
   mockFetch({ [token_url]: () => Response.json({ error: 'bad_verification_code' }) })
 
-  const response = await sendRequest(`/auth/github/callback?code=bad&state=${state}`, { cookie })
+  const response = await sendRequest(`/auth/github/callback?code=bad&state=${state}`, { headers: { cookie } })
 
   assert.equal(response.status, 502)
   assert.equal(getCookie(response, 'session'), undefined)
 })
 
 test('removes the session cookie on logout', async () => {
-  const response = await sendRequest('/auth/logout', {}, 'POST')
+  const response = await sendRequest('/auth/logout', { method: 'POST' })
 
   assert.equal(response.status, 204)
   assert.equal(getCookie(response, 'session'), '')
