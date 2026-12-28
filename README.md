@@ -75,6 +75,7 @@ missing.
 | `POST` | `/auth/logout` | Ends the session in this browser |
 | `GET` | `/questions` | A page of LeetCode questions |
 | `GET` | `/questions/:slug` | One question with its description and hints |
+| `GET` | `/whiteboard-sessions` | The signed-in user's sessions, latest first |
 
 ### `GET /questions`
 
@@ -121,6 +122,20 @@ letters, numbers and hyphens.
 - `description_html` is HTML from an external source, so sanitize it before rendering.
 - Paid-only questions have a `null` `description_html` and no hints.
 
+### `GET /whiteboard-sessions`
+
+```json
+[
+  {
+    "id": "7c0f5c0e-...",
+    "question_slug": "two-sum",
+    "question_title": "Two Sum",
+    "created_at": "2026-12-28T12:00:00+00:00",
+    "updated_at": "2026-12-28T12:00:00+00:00"
+  }
+]
+```
+
 ### Authentication
 
 Users sign in with GitHub (OAuth with `state` and PKCE). The app requests no extra permissions and
@@ -133,7 +148,7 @@ avatar. It isn't stored in the database, so it can't be ended remotely before it
 Each login adds the user to the `users` table, or updates their username, avatar and last login time.
 If that fails, the user isn't signed in.
 
-The `/questions` routes require signing in. Any GitHub account can sign in. To protect another
+The `/questions` and `/whiteboard-sessions` routes require signing in. Any GitHub account can sign in. To protect another
 route, add `requires_login: true` to its options; its handler then also receives the `user`.
 
 ### Errors
@@ -190,6 +205,7 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
 | `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, saving the user, and logout |
 | `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
+| `test/whiteboard-sessions.test.ts` | Users only see their own sessions |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
 oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.
@@ -226,6 +242,7 @@ src/
   login-check.ts    Adds the requires_login option to routes
   session.ts        Creates and reads the signed session
   users.ts          Saves users to the database
+  whiteboard-sessions.ts   Reads whiteboard sessions from the database
 supabase/
   migrations/       SQL files that create the database tables
 test/

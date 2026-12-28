@@ -5,6 +5,7 @@ import { DatabaseError } from './database.ts'
 import { GitHubAPIError } from './github.ts'
 import { getQuestion, LeetCodeAPIError, listQuestions } from './leetcode-api.ts'
 import { login_check } from './login-check.ts'
+import { listWhiteboardSessions } from './whiteboard-sessions.ts'
 
 export const app = new Elysia({ adapter: node() })
   .onError(({ error, status }) => {
@@ -38,5 +39,8 @@ export const app = new Elysia({ adapter: node() })
       params: t.Object({ slug: t.String({ pattern: '^[a-z0-9-]+$' }) }),
     },
   )
+  .get('/whiteboard-sessions', ({ user }) => listWhiteboardSessions(user.id), {
+    requires_login: true,
+  })
 
 export type App = typeof app
