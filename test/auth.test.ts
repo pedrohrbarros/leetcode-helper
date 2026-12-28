@@ -6,6 +6,12 @@ import { mockFetch, sendRequest, silenceErrors } from './helpers.ts'
 
 const token_url = 'https://github.com/login/oauth/access_token'
 const user_url = 'https://api.github.com/user'
+const users_table_url = 'http://supabase.test/rest/v1/users'
+
+const approved_login = {
+  [token_url]: () => Response.json({ access_token: 'token' }),
+  [user_url]: () => Response.json({ id: 1, login: 'octocat', avatar_url: 'https://a.test/1' }),
+}
 
 afterEach(() => mock.restoreAll())
 
@@ -38,8 +44,8 @@ test('redirects to GitHub to sign in', async () => {
 test('starts a session after GitHub approves the login', async () => {
   const { login_url, state, cookie } = await startLogin()
   const fetch_mock = mockFetch({
-    [token_url]: () => Response.json({ access_token: 'token' }),
-    [user_url]: () => Response.json({ id: 1, login: 'octocat', avatar_url: 'https://a.test/1' }),
+    ...approved_login,
+    [users_table_url]: () => new Response(null, { status: 201 }),
   })
 
   const response = await sendRequest(`/auth/github/callback?code=code&state=${state}`, { cookie })
@@ -57,6 +63,39 @@ test('starts a session after GitHub approves the login', async () => {
   const code_verifier = (token_request.body as URLSearchParams).get('code_verifier')!
   const code_challenge = createHash('sha256').update(code_verifier).digest('base64url')
   assert.equal(code_challenge, login_url.searchParams.get('code_challenge'))
+})
+
+test('saves the user to the database when they sign in', async () => {
+  const { state, cookie } = await startLogin()
+  const fetch_mock = mockFetch({
+    ...approved_login,
+    [users_table_url]: () => new Response(null, { status: 201 }),
+  })
+  const login_time = Date.now()
+
+  await sendRequest(`/auth/github/callback?code=code&state=${state}`, { cookie })
+
+  const save_request = fetch_mock.mock.calls[2]!.arguments[1]!
+  const { last_login_at, ...saved_user } = JSON.parse(String(save_request.body))
+  assert.equal(save_request.method, 'POST')
+  // Without this option, signing in a second time would fail.
+  assert.match(new Headers(save_request.headers).get('prefer')!, /resolution=merge-duplicates/)
+  assert.deepEqual(saved_user, { id: 1, username: 'octocat', avatar_url: 'https://a.test/1' })
+  assert.ok(Date.parse(last_login_at) >= login_time)
+})
+
+test('returns 502 without a session when the user cannot be saved', async () => {
+  silenceErrors()
+  const { state, cookie } = await startLogin()
+  mockFetch({
+    ...approved_login,
+    [users_table_url]: () => Response.json({ message: 'failed' }, { status: 500 }),
+  })
+
+  const response = await sendRequest(`/auth/github/callback?code=code&state=${state}`, { cookie })
+
+  assert.equal(response.status, 502)
+  assert.equal(getCookie(response, 'session'), undefined)
 })
 
 test('rejects a callback whose state does not match', async () => {

@@ -3,6 +3,7 @@ import { Elysia, t } from 'elysia'
 import { config } from './config.ts'
 import { getLoginURL, getUser } from './github.ts'
 import { createSession, session_seconds } from './session.ts'
+import { saveUser } from './users.ts'
 
 const cookie_options = {
   httpOnly: true,
@@ -35,6 +36,7 @@ export const auth = new Elysia({ prefix: '/auth' })
       if (!query.code) return redirect(config.frontend_url)
 
       const user = await getUser(query.code, code_verifier)
+      await saveUser(user)
       cookie.session!.set({ ...session_cookie_options, value: createSession(user) })
       return redirect(config.frontend_url)
     },

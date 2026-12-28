@@ -1,6 +1,8 @@
 import { createAdminClient } from '@supabase/server/core'
 import { config } from './config.ts'
 
+export class DatabaseError extends Error {}
+
 // Uses the secret key, which bypasses Row Level Security. Every query on personal data must
 // filter by the signed-in user.
 export const database = createAdminClient({

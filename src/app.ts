@@ -1,13 +1,18 @@
 import { Elysia, t } from 'elysia'
 import { node } from '@elysiajs/node'
 import { auth } from './auth.ts'
+import { DatabaseError } from './database.ts'
 import { GitHubAPIError } from './github.ts'
 import { getQuestion, LeetCodeAPIError, listQuestions } from './leetcode-api.ts'
 import { login_check } from './login-check.ts'
 
 export const app = new Elysia({ adapter: node() })
   .onError(({ error, status }) => {
-    if (error instanceof LeetCodeAPIError || error instanceof GitHubAPIError) {
+    if (
+      error instanceof LeetCodeAPIError ||
+      error instanceof GitHubAPIError ||
+      error instanceof DatabaseError
+    ) {
       console.error(error.message, error.cause)
       return status(502, { error: error.message })
     }
