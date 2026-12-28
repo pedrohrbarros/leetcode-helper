@@ -8,6 +8,7 @@ Backend API for sketching solutions to LeetCode questions. The frontend lives in
 - Node.js 24 or later, which runs the TypeScript source directly (no build step)
 - [Bun](https://bun.com) to install packages and run scripts
 - [Elysia](https://elysiajs.com) with the `@elysiajs/node` adapter
+- [Supabase](https://supabase.com) as the database, through `@supabase/server`
 - TypeScript, used for type checking only
 
 ## Data source
@@ -44,6 +45,7 @@ The API runs at http://localhost:3001.
 | `bun run dev` | Starts the server and restarts it on changes |
 | `bun run start` | Starts the server |
 | `bun run test` | Runs the automated tests |
+| `bun run migrate` | Applies new database migrations to Supabase |
 | `bun run typecheck` | Checks types without generating files |
 
 ## Configuration
@@ -60,6 +62,8 @@ missing.
 | `FRONTEND_URL` | Required | Where users are sent after signing in |
 | `PORT` | `3001` | Port the API listens on |
 | `LEETCODE_API_URL` | Required | Address of the LeetCode API |
+| `SUPABASE_URL` | Required | Address of the Supabase project |
+| `SUPABASE_SECRET_KEY` | Required | Secret key with full database access; keep it on the server |
 
 ## Endpoints
 
@@ -139,6 +143,37 @@ route, add `requires_login: true` to its options; its handler then also receives
 | `422` | A parameter is invalid |
 | `502` | The LeetCode API or GitHub failed or can't be reached |
 
+## Database
+
+`src/database.ts` connects to Supabase with the secret key, which bypasses Row Level Security, so
+every query on personal data must filter by the signed-in user. No route uses the database yet.
+
+| Table | What it stores |
+|---|---|
+| `users` | One row per person, identified by their GitHub user ID |
+| `whiteboard_sessions` | A user's work on one LeetCode question; a user can have many. It doesn't store the drawing yet |
+
+Deleting a user also deletes their whiteboard sessions. The tables can't be read with the
+publishable key.
+
+Database changes are SQL files in `supabase/migrations`, and `bun run migrate` applies the ones that
+haven't run yet, after asking for confirmation. Connect the Supabase CLI to the project once first:
+
+```bash
+bunx supabase login
+bunx supabase link --project-ref <project-ref>   # The first part of SUPABASE_URL
+```
+
+Then:
+
+```bash
+bun run migrate --dry-run   # Shows what would run
+bun run migrate
+```
+
+Create a new file with `bunx supabase migration new <name>`. Don't edit a file that has already been
+applied, because it won't run again.
+
 ## Tests
 
 Run them with `bun run test`. Plain `bun test` starts Bun's own test runner instead, which this
@@ -181,11 +216,14 @@ src/
   app.ts            Defines the app's routes and error handling, and exports the App type
   auth.ts           Defines the login routes
   config.ts         Reads and checks the environment variables
+  database.ts       Connects to Supabase
   github.ts         Talks to GitHub to identify the user
   index.ts          Starts the server
   leetcode-api.ts   Fetches questions from alfa-leetcode-api and simplifies them
   login-check.ts    Adds the requires_login option to routes
   session.ts        Creates and reads the signed session
+supabase/
+  migrations/       SQL files that create the database tables
 test/
   helpers.ts        Sends test requests and simulates external APIs
   *.test.ts         Tests, one file per area

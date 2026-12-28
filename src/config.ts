@@ -5,6 +5,8 @@ const required_names = [
   'SESSION_SECRET',
   'FRONTEND_URL',
   'LEETCODE_API_URL',
+  'SUPABASE_URL',
+  'SUPABASE_SECRET_KEY',
 ]
 const missing_names = required_names.filter((name) => !process.env[name])
 
@@ -21,4 +23,6 @@ export const config = {
   session_secret: process.env.SESSION_SECRET!,
   frontend_url: process.env.FRONTEND_URL!,
   leetcode_api_url: process.env.LEETCODE_API_URL!,
+  supabase_url: process.env.SUPABASE_URL!,
+  supabase_secret_key: process.env.SUPABASE_SECRET_KEY!,
 }

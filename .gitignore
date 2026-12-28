@@ -1,3 +1,11 @@
 node_modules/
 .env
 *.log
+
+# AI coding skills, installed locally
+.agents/
+.claude/
+skills-lock.json
+
+# Supabase CLI's local state
+supabase/.temp/

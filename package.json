@@ -8,6 +8,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/index.ts",
     "start": "node --env-file-if-exists=.env src/index.ts",
     "test": "node --env-file=.env.test --test \"test/**/*.test.ts\"",
+    "migrate": "supabase db push --remote",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
@@ -15,10 +16,12 @@
   },
   "dependencies": {
     "@elysiajs/node": "^1.4.5",
+    "@supabase/server": "^1.10.0",
     "elysia": "^1.4.34"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "supabase": "^3.8.0",
     "typescript": "^7.1.2"
   }
 }
