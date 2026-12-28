@@ -1,6 +1,7 @@
 import { config } from './config.ts'
 
-// The API in LEETCODE_API_URL can't search, so searches go straight to LeetCode.
+// The API in LEETCODE_API_URL can't search and limits how many requests we can send per hour, so
+// everything except the list of questions goes straight to LeetCode.
 const leetcode_url = 'https://leetcode.com/graphql'
 const max_search_results = 10
 
@@ -19,15 +20,12 @@ type QuestionSummary = {
 type QuestionDetails = QuestionSummary & {
   content: string | null
   hints: string[] | null
+  codeSnippets: { lang: string; langSlug: string }[] | null
 }
 
 type ProblemsResponse = {
   totalQuestions: number
   problemsetQuestionList: QuestionSummary[]
-}
-
-type SelectResponse = {
-  question: QuestionDetails | null
 }
 
 type LeetCodeResponse<T> = {
@@ -49,11 +47,15 @@ export async function listQuestions(page: number, limit: number) {
   }
 }
 
+// Returns null when the question doesn't exist.
 export async function getQuestion(slug: string) {
-  // Unlike /select, /select/raw tells a missing question (null) apart from a failure ({}).
-  const url = new URL('/select/raw', config.leetcode_api_url)
-  url.searchParams.set('titleSlug', slug)
-  const { question } = await request<SelectResponse>(url, 'question')
+  const query = `query ($slug: String!) {
+    question(titleSlug: $slug) {
+      questionFrontendId title titleSlug difficulty isPaidOnly topicTags { name }
+      content hints codeSnippets { lang langSlug }
+    }
+  }`
+  const { question } = await queryLeetCode<{ question: QuestionDetails | null }>(query, { slug })
   if (!question) return null
 
   return {
@@ -61,6 +63,10 @@ export async function getQuestion(slug: string) {
     link: `https://leetcode.com/problems/${question.titleSlug}`,
     description_html: question.content,
     hints: question.hints ?? [],
+    languages: (question.codeSnippets ?? []).map(({ lang, langSlug }) => ({
+      name: lang,
+      slug: langSlug,
+    })),
   }
 }
 

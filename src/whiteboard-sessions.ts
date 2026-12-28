@@ -14,6 +14,20 @@ export async function listWhiteboardSessions(user_id: number) {
   return data
 }
 
+// Returns null when the session doesn't exist or belongs to someone else.
+export async function getWhiteboardSession(user_id: number, id: string) {
+  const { data, error } = await database
+    .from('whiteboard_sessions')
+    .select(columns)
+    .eq('id', id)
+    .eq('user_id', user_id)
+    .abortSignal(AbortSignal.timeout(database_timeout_ms))
+    .maybeSingle()
+
+  if (error) throw new DatabaseError('Could not load the session', { cause: error })
+  return data
+}
+
 export async function createWhiteboardSession(
   user_id: number,
   question_slug: string,

@@ -75,3 +75,49 @@ test('does not create a session for a question that does not exist', async () =>
   assert.equal((await sendCreateRequest('Not A Slug')).status, 422)
   assert.equal(fetch_mock.mock.callCount(), 1)
 })
+
+const session_id = '7c0f5c0e-0a3b-4a57-9d0e-1f7f6d1f2a11'
+
+test('returns one session with its question', async () => {
+  const session = { id: session_id, question_slug: 'two-sum', question_title: 'Two Sum' }
+  const question = {
+    questionFrontendId: '1',
+    title: 'Two Sum',
+    titleSlug: 'two-sum',
+    difficulty: 'Easy',
+    isPaidOnly: false,
+    topicTags: [],
+    content: '<p>Text</p>',
+    hints: [],
+    codeSnippets: [{ lang: 'C++', langSlug: 'cpp' }],
+  }
+  const fetch_mock = mockFetch({
+    [sessions_table_url]: () => Response.json([session]),
+    [leetcode_url]: () => Response.json({ data: { question } }),
+  })
+
+  const response = await sendSignedInRequest(`/whiteboard-sessions/${session_id}`)
+
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.id, session_id)
+  assert.equal(body.question.description_html, '<p>Text</p>')
+  assert.deepEqual(body.question.languages, [{ name: 'C++', slug: 'cpp' }])
+  const { searchParams } = new URL(String(fetch_mock.mock.calls[0]!.arguments[0]))
+  assert.equal(searchParams.get('id'), `eq.${session_id}`)
+  assert.equal(searchParams.get('user_id'), 'eq.1')
+})
+
+test("returns 404 for a session that doesn't exist or isn't the user's", async () => {
+  mockFetch({ [sessions_table_url]: () => Response.json([]) })
+
+  assert.equal((await sendSignedInRequest(`/whiteboard-sessions/${session_id}`)).status, 404)
+})
+
+test('rejects an invalid or signed-out request for a session', async () => {
+  const fetch_mock = mockFetch({})
+
+  assert.equal((await sendSignedInRequest('/whiteboard-sessions/abc')).status, 422)
+  assert.equal((await sendRequest(`/whiteboard-sessions/${session_id}`)).status, 401)
+  assert.equal(fetch_mock.mock.callCount(), 0)
+})

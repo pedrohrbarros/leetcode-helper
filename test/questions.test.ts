@@ -3,7 +3,6 @@ import { afterEach, mock, test } from 'node:test'
 import { mockFetch, sendRequest, sendSignedInRequest, silenceErrors } from './helpers.ts'
 
 const list_url = 'http://leetcode-api.test/problems'
-const question_url = 'http://leetcode-api.test/select/raw'
 const leetcode_url = 'https://leetcode.com/graphql'
 
 const api_question = {
@@ -53,8 +52,17 @@ test('rejects invalid parameters without calling the LeetCode API', async () => 
 
 test('returns one question', async () => {
   mockFetch({
-    [question_url]: () =>
-      Response.json({ question: { ...api_question, content: '<p>Text</p>', hints: ['Hint'] } }),
+    [leetcode_url]: () =>
+      Response.json({
+        data: {
+          question: {
+            ...api_question,
+            content: '<p>Text</p>',
+            hints: ['Hint'],
+            codeSnippets: [{ lang: 'C++', langSlug: 'cpp' }],
+          },
+        },
+      }),
   })
 
   const response = await sendSignedInRequest('/questions/two-sum')
@@ -65,14 +73,23 @@ test('returns one question', async () => {
     link: 'https://leetcode.com/problems/two-sum',
     description_html: '<p>Text</p>',
     hints: ['Hint'],
+    languages: [{ name: 'C++', slug: 'cpp' }],
   })
 })
 
 test('returns a paid-only question without its description and hints', async () => {
   mockFetch({
-    [question_url]: () =>
+    [leetcode_url]: () =>
       Response.json({
-        question: { ...api_question, isPaidOnly: true, content: null, hints: null },
+        data: {
+          question: {
+            ...api_question,
+            isPaidOnly: true,
+            content: null,
+            hints: null,
+            codeSnippets: null,
+          },
+        },
       }),
   })
 
@@ -85,7 +102,7 @@ test('returns a paid-only question without its description and hints', async () 
 })
 
 test('returns 404 when the question does not exist', async () => {
-  mockFetch({ [question_url]: () => Response.json({ question: null }) })
+  mockFetch({ [leetcode_url]: () => Response.json({ data: { question: null } }) })
 
   const response = await sendSignedInRequest('/questions/missing')
 
@@ -101,7 +118,7 @@ test('returns 502 when the LeetCode API fails', async () => {
   ]
 
   for (const createResponse of failures) {
-    mockFetch({ [list_url]: createResponse, [question_url]: createResponse })
+    mockFetch({ [list_url]: createResponse, [leetcode_url]: createResponse })
     assert.equal((await sendSignedInRequest('/questions')).status, 502)
     assert.equal((await sendSignedInRequest('/questions/two-sum')).status, 502)
   }

@@ -26,7 +26,8 @@ docker run -p 3000:3000 alfaarghya/alfa-leetcode-api:2.0.4
 
 Then set `LEETCODE_API_URL=http://localhost:3000` in `.env` before starting this server.
 
-That API can't search, so searches and the title of a new session come directly from
+That API can't search, and its public server limits how many requests we can send per hour. So only the
+list of questions uses it; searches and single questions come directly from
 `https://leetcode.com/graphql`. LeetCode doesn't document this endpoint, so it could change.
 
 ## Getting started
@@ -92,8 +93,9 @@ backend, so the session cookie is saved where the frontend can read it. Render s
 | `POST` | `/auth/logout` | Ends the session in this browser |
 | `GET` | `/questions` | A page of LeetCode questions |
 | `GET` | `/questions/search?text=` | Up to 10 questions matching a title, slug or number |
-| `GET` | `/questions/:slug` | One question with its description and hints |
+| `GET` | `/questions/:slug` | One question with its description, hints and languages |
 | `GET` | `/whiteboard-sessions` | The signed-in user's sessions, latest first |
+| `GET` | `/whiteboard-sessions/:id` | One of the user's sessions with its question |
 | `POST` | `/whiteboard-sessions` | Creates a session for a question |
 
 ### `GET /questions`
@@ -134,7 +136,8 @@ letters, numbers and hyphens.
   "tags": ["Array", "Hash Table"],
   "link": "https://leetcode.com/problems/two-sum",
   "description_html": "<p>...</p>",
-  "hints": ["..."]
+  "hints": ["..."],
+  "languages": [{ "name": "C++", "slug": "cpp" }]
 }
 ```
 
@@ -154,6 +157,11 @@ letters, numbers and hyphens.
   }
 ]
 ```
+
+### `GET /whiteboard-sessions/:id`
+
+Returns the session in the format above, plus a `question` in the format of `GET /questions/:slug`. It
+returns `404` if the session doesn't exist or belongs to someone else.
 
 ### `POST /whiteboard-sessions`
 
@@ -229,7 +237,7 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
 | `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, saving the user, and logout |
 | `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
-| `test/whiteboard-sessions.test.ts` | Listing and creating sessions, only for the signed-in user |
+| `test/whiteboard-sessions.test.ts` | Listing, opening and creating sessions, only for the signed-in user |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
 oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.

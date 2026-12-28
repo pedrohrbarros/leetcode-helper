@@ -11,7 +11,11 @@ import {
   searchQuestions,
 } from './leetcode-api.ts'
 import { login_check } from './login-check.ts'
-import { createWhiteboardSession, listWhiteboardSessions } from './whiteboard-sessions.ts'
+import {
+  createWhiteboardSession,
+  getWhiteboardSession,
+  listWhiteboardSessions,
+} from './whiteboard-sessions.ts'
 
 const question_slug_type = t.String({ pattern: '^[a-z0-9-]+$' })
 
@@ -54,6 +58,18 @@ export const app = new Elysia({ adapter: node() })
   .get('/whiteboard-sessions', ({ user }) => listWhiteboardSessions(user.id), {
     requires_login: true,
   })
+  .get(
+    '/whiteboard-sessions/:id',
+    async ({ user, params, status }) => {
+      const session = await getWhiteboardSession(user.id, params.id)
+      if (!session) return status(404, { error: 'Session not found' })
+
+      const question = await getQuestion(session.question_slug)
+      if (!question) return status(404, { error: 'Question not found' })
+      return { ...session, question }
+    },
+    { requires_login: true, params: t.Object({ id: t.String({ format: 'uuid' }) }) },
+  )
   .post(
     '/whiteboard-sessions',
     async ({ user, body, status }) => {
