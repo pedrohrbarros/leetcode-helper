@@ -68,6 +68,20 @@ missing.
 | `SUPABASE_URL` | Required | Address of the Supabase project |
 | `SUPABASE_SECRET_KEY` | Required | Secret key with full database access; keep it on the server |
 
+### Production
+
+The backend is deployed on Render and the frontend on Vercel. These values differ from local development:
+
+| Environment variable | Production value |
+|---|---|
+| `FRONTEND_URL` | `https://leetcode-helper-ui.vercel.app` |
+| `GITHUB_CALLBACK_URL` | `https://leetcode-helper-ui.vercel.app/auth/github/callback` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | From a separate GitHub OAuth app with the callback URL above |
+| `SESSION_SECRET` | A different random key from the local one |
+
+The callback uses the frontend's address because the frontend passes `/auth/...` requests on to the
+backend, so the session cookie is saved where the frontend can read it. Render sets `PORT`.
+
 ## Endpoints
 
 | Method | Path | Response |
