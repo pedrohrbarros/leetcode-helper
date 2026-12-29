@@ -44,6 +44,20 @@ export async function touchWhiteboardSession(user_id: number, id: string) {
   return data !== null
 }
 
+// The database also deletes the session's code. Returns false when there was nothing to delete.
+export async function deleteWhiteboardSession(user_id: number, id: string) {
+  const { data, error } = await database
+    .from('whiteboard_sessions')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user_id)
+    .select('id')
+    .abortSignal(AbortSignal.timeout(database_timeout_ms))
+
+  if (error) throw new DatabaseError('Could not delete the session', { cause: error })
+  return data.length > 0
+}
+
 export async function createWhiteboardSession(
   user_id: number,
   question_slug: string,

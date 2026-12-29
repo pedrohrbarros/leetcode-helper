@@ -199,3 +199,38 @@ test('returns 502 when the code cannot be saved', async () => {
 
   assert.equal((await sendSaveRequest(part_code)).status, 502)
 })
+
+test("deletes only the signed-in user's session", async () => {
+  const fetch_mock = mockFetch({ [sessions_table_url]: () => Response.json([{ id: session_id }]) })
+
+  const response = await sendSignedInRequest(`/whiteboard-sessions/${session_id}`, {
+    method: 'DELETE',
+  })
+
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { deleted: true })
+  const [url, options] = fetch_mock.mock.calls[0]!.arguments
+  assert.equal(options!.method, 'DELETE')
+  const { searchParams } = new URL(String(url))
+  assert.equal(searchParams.get('id'), `eq.${session_id}`)
+  assert.equal(searchParams.get('user_id'), 'eq.1')
+})
+
+test('reports when there was no session to delete', async () => {
+  mockFetch({ [sessions_table_url]: () => Response.json([]) })
+
+  const response = await sendSignedInRequest(`/whiteboard-sessions/${session_id}`, {
+    method: 'DELETE',
+  })
+
+  assert.deepEqual(await response.json(), { deleted: false })
+})
+
+test('rejects an invalid or signed-out request to delete a session', async () => {
+  const fetch_mock = mockFetch({})
+  const options = { method: 'DELETE' }
+
+  assert.equal((await sendSignedInRequest('/whiteboard-sessions/abc', options)).status, 422)
+  assert.equal((await sendRequest(`/whiteboard-sessions/${session_id}`, options)).status, 401)
+  assert.equal(fetch_mock.mock.callCount(), 0)
+})

@@ -14,6 +14,7 @@ import { login_check } from './login-check.ts'
 import { listPartCodes, max_code_length, savePartCode } from './part-codes.ts'
 import {
   createWhiteboardSession,
+  deleteWhiteboardSession,
   getWhiteboardSession,
   listWhiteboardSessions,
   touchWhiteboardSession,
@@ -74,6 +75,11 @@ export const app = new Elysia({ adapter: node() })
       if (!question) return status(404, { error: 'Question not found' })
       return { ...session, question, codes }
     },
+    { requires_login: true, params: session_params_type },
+  )
+  .delete(
+    '/whiteboard-sessions/:id',
+    async ({ user, params }) => ({ deleted: await deleteWhiteboardSession(user.id, params.id) }),
     { requires_login: true, params: session_params_type },
   )
   .put(

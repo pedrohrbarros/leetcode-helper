@@ -96,6 +96,7 @@ backend, so the session cookie is saved where the frontend can read it. Render s
 | `GET` | `/questions/:slug` | One question with its description, hints and languages |
 | `GET` | `/whiteboard-sessions` | The signed-in user's sessions, latest first |
 | `GET` | `/whiteboard-sessions/:id` | One of the user's sessions with its question and saved code |
+| `DELETE` | `/whiteboard-sessions/:id` | Deletes one of the user's sessions and its code |
 | `PUT` | `/whiteboard-sessions/:id/codes` | Saves the code of one part of the question |
 | `POST` | `/whiteboard-sessions` | Creates a session for a question |
 
@@ -176,6 +177,11 @@ saved `codes`, latest first. It returns `404` if the session doesn't exist or be
   ]
 }
 ```
+
+### `DELETE /whiteboard-sessions/:id`
+
+Permanently deletes the session and all its code, and returns `{ "deleted": true }`. It returns
+`{ "deleted": false }` if the session doesn't exist or belongs to someone else.
 
 ### `PUT /whiteboard-sessions/:id/codes`
 
@@ -267,7 +273,7 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
 | `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, saving the user, and logout |
 | `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
-| `test/whiteboard-sessions.test.ts` | Listing, opening and creating sessions, and saving code, only for the signed-in user |
+| `test/whiteboard-sessions.test.ts` | Listing, opening, creating and deleting sessions, and saving code, only for the signed-in user |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
 oldest supported version. The workflow is in `.github/workflows/test.yml` and needs no secrets.
@@ -305,7 +311,7 @@ src/
   part-codes.ts     Saves and reads the code of each part of a question
   session.ts        Creates and reads the signed session
   users.ts          Saves users to the database
-  whiteboard-sessions.ts   Reads, creates and updates whiteboard sessions
+  whiteboard-sessions.ts   Reads, creates, updates and deletes whiteboard sessions
 supabase/
   migrations/       SQL files that create the database tables
 test/
