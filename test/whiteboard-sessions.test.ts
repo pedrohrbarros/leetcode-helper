@@ -90,7 +90,9 @@ test('returns one session with its question and saved code', async () => {
     topicTags: [],
     content: '<p>Text</p>',
     hints: [],
-    codeSnippets: [{ lang: 'C++', langSlug: 'cpp' }],
+    codeSnippets: [{ lang: 'C++', langSlug: 'cpp', code: 'class Solution {};' }],
+    metaData: null,
+    exampleTestcaseList: null,
   }
   const codes = [{ part_index: 0, language: 'cpp', code: 'int a;' }]
   const fetch_mock = mockFetch({
@@ -105,7 +107,9 @@ test('returns one session with its question and saved code', async () => {
   const body = await response.json()
   assert.equal(body.id, session_id)
   assert.equal(body.question.description_html, '<p>Text</p>')
-  assert.deepEqual(body.question.languages, [{ name: 'C++', slug: 'cpp' }])
+  assert.deepEqual(body.question.languages, [
+    { name: 'C++', slug: 'cpp', starting_code: 'class Solution {};' },
+  ])
   assert.deepEqual(body.codes, codes)
   const { searchParams } = new URL(String(fetch_mock.mock.calls[0]!.arguments[0]))
   assert.equal(searchParams.get('id'), `eq.${session_id}`)

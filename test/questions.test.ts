@@ -59,7 +59,16 @@ test('returns one question', async () => {
             ...api_question,
             content: '<p>Text</p>',
             hints: ['Hint'],
-            codeSnippets: [{ lang: 'C++', langSlug: 'cpp' }],
+            codeSnippets: [{ lang: 'C++', langSlug: 'cpp', code: 'class Solution {};' }],
+            metaData: JSON.stringify({
+              name: 'twoSum',
+              params: [
+                { name: 'nums', type: 'integer[]' },
+                { name: 'target', type: 'integer' },
+              ],
+              return: { type: 'list<integer>' },
+            }),
+            exampleTestcaseList: ['[2,7]\n9'],
           },
         },
       }),
@@ -73,7 +82,19 @@ test('returns one question', async () => {
     link: 'https://leetcode.com/problems/two-sum',
     description_html: '<p>Text</p>',
     hints: ['Hint'],
-    languages: [{ name: 'C++', slug: 'cpp' }],
+    languages: [{ name: 'C++', slug: 'cpp', starting_code: 'class Solution {};' }],
+    example_inputs: ['[2,7]\n9'],
+    signature: {
+      kind: 'function',
+      name: 'twoSum',
+      params: [
+        { name: 'nums', type: 'integer[]' },
+        { name: 'target', type: 'integer' },
+      ],
+      return_type: 'integer[]',
+      output_param: null,
+      returns_output_size: false,
+    },
   })
 })
 
@@ -88,6 +109,8 @@ test('returns a paid-only question without its description and hints', async () 
             content: null,
             hints: null,
             codeSnippets: null,
+            metaData: null,
+            exampleTestcaseList: null,
           },
         },
       }),
@@ -99,6 +122,8 @@ test('returns a paid-only question without its description and hints', async () 
   assert.equal(body.paid_only, true)
   assert.equal(body.description_html, null)
   assert.deepEqual(body.hints, [])
+  assert.deepEqual(body.example_inputs, [])
+  assert.equal(body.signature, null)
 })
 
 test('returns 404 when the question does not exist', async () => {

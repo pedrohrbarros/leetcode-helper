@@ -1,4 +1,5 @@
 import { config } from './config.ts'
+import { readSignature } from './signature.ts'
 
 // The API in LEETCODE_API_URL can't search and limits how many requests we can send per hour, so
 // everything except the list of questions goes straight to LeetCode.
@@ -20,7 +21,9 @@ type QuestionSummary = {
 type QuestionDetails = QuestionSummary & {
   content: string | null
   hints: string[] | null
-  codeSnippets: { lang: string; langSlug: string }[] | null
+  codeSnippets: { lang: string; langSlug: string; code: string }[] | null
+  metaData: string | null
+  exampleTestcaseList: string[] | null
 }
 
 type ProblemsResponse = {
@@ -52,21 +55,28 @@ export async function getQuestion(slug: string) {
   const query = `query ($slug: String!) {
     question(titleSlug: $slug) {
       questionFrontendId title titleSlug difficulty isPaidOnly topicTags { name }
-      content hints codeSnippets { lang langSlug }
+      content hints codeSnippets { lang langSlug code } metaData exampleTestcaseList
     }
   }`
   const { question } = await queryLeetCode<{ question: QuestionDetails | null }>(query, { slug })
   if (!question) return null
+
+  const code_snippets = question.codeSnippets ?? []
+  const example_inputs = question.exampleTestcaseList ?? []
+  const javascript_code = code_snippets.find(({ langSlug }) => langSlug === 'javascript')?.code
 
   return {
     ...normalize(question),
     link: `https://leetcode.com/problems/${question.titleSlug}`,
     description_html: question.content,
     hints: question.hints ?? [],
-    languages: (question.codeSnippets ?? []).map(({ lang, langSlug }) => ({
+    languages: code_snippets.map(({ lang, langSlug, code }) => ({
       name: lang,
       slug: langSlug,
+      starting_code: code,
     })),
+    example_inputs,
+    signature: readSignature(question.metaData ?? '', example_inputs, javascript_code),
   }
 }
 

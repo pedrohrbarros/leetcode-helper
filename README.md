@@ -93,7 +93,7 @@ backend, so the session cookie is saved where the frontend can read it. Render s
 | `POST` | `/auth/logout` | Ends the session in this browser |
 | `GET` | `/questions` | A page of LeetCode questions |
 | `GET` | `/questions/search?text=` | Up to 10 questions matching a title, slug or number |
-| `GET` | `/questions/:slug` | One question with its description, hints and languages |
+| `GET` | `/questions/:slug` | One question with its description, hints, starting code and examples |
 | `GET` | `/whiteboard-sessions` | The signed-in user's sessions, latest first |
 | `GET` | `/whiteboard-sessions/:id` | One of the user's sessions with its question and saved code |
 | `DELETE` | `/whiteboard-sessions/:id` | Deletes one of the user's sessions and its code |
@@ -139,12 +139,34 @@ letters, numbers and hyphens.
   "link": "https://leetcode.com/problems/two-sum",
   "description_html": "<p>...</p>",
   "hints": ["..."],
-  "languages": [{ "name": "C++", "slug": "cpp" }]
+  "languages": [{ "name": "C++", "slug": "cpp", "starting_code": "class Solution {..." }],
+  "example_inputs": ["[2,7,11,15]\n9"],
+  "signature": {
+    "kind": "function",
+    "name": "twoSum",
+    "params": [
+      { "name": "nums", "type": "integer[]" },
+      { "name": "target", "type": "integer" }
+    ],
+    "return_type": "integer[]",
+    "output_param": null,
+    "returns_output_size": false
+  }
 }
 ```
 
 - `description_html` is HTML from an external source, so sanitize it before rendering.
 - Paid-only questions have a `null` `description_html` and no hints.
+- Each example input has one JSON value per line, in the order of `params`. LeetCode only gives the expected
+  answers inside the description.
+- `signature` describes what the user must write, so the examples can be run against it. When `output_param`
+  is a number, the answer is that parameter after the function changes it. When `returns_output_size` is also
+  `true`, only its first items count, and the function returns how many.
+- For design questions, such as LRU Cache, `signature` is
+  `{ "kind": "class", "name", "constructor_params", "methods": [{ "name", "params", "return_type" }] }`. Their
+  inputs have two lines: the methods to call and the values for each one.
+- `signature` is `null` when the examples can't be run, such as for SQL questions or when LeetCode prepares
+  the input with code that it doesn't share.
 
 ### `GET /whiteboard-sessions`
 
@@ -273,6 +295,7 @@ internet connection or real credentials. Their fake settings are in `.env.test`.
 | `test/session.test.ts` | Sessions can't be altered or used after they expire |
 | `test/auth.test.ts` | The GitHub login, including rejected and cancelled logins, saving the user, and logout |
 | `test/questions.test.ts` | The question routes, required sign-in, invalid parameters and API failures |
+| `test/signature.test.ts` | Which questions can have their examples run, and how |
 | `test/whiteboard-sessions.test.ts` | Listing, opening, creating and deleting sessions, and saving code, only for the signed-in user |
 
 On every push and pull request, GitHub Actions runs the type check and the tests on Node.js 24, the
@@ -310,6 +333,7 @@ src/
   login-check.ts    Adds the requires_login option to routes
   part-codes.ts     Saves and reads the code of each part of a question
   session.ts        Creates and reads the signed session
+  signature.ts      Works out how to run a question's examples
   users.ts          Saves users to the database
   whiteboard-sessions.ts   Reads, creates, updates and deletes whiteboard sessions
 supabase/
